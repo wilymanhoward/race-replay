@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
+    { "name": "static", "runtimeExecutable": "npm", "runtimeArgs": ["run", "preview", "-w", "client", "--", "--port", "4173", "--strictPort"], "port": 4173 }
+  ]
+}

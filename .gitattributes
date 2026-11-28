@@ -1,0 +1,3 @@
+# Keep LF line endings in the repo and on checkout, on every OS. Prettier writes LF, so letting
+# Git turn files into CRLF on Windows would make every file look "changed" to prettier --check.
+* text=auto eol=lf
