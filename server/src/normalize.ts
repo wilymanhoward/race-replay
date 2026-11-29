@@ -227,23 +227,29 @@ export function findRetirement(
 }
 
 /**
- * Pick a lap to draw the track outline from: the first lap in the window that this driver
- * completed without starting or ending it in the pits (pit-lane laps cut the corner).
+ * Pick a lap to draw the track outline from: the fastest lap anyone completed in the window
+ * without going through the pits (pit-lane laps cut a corner off the outline).
+ * Fastest means clear track and no safety car, and it naturally skips lap 1, which starts
+ * from the grid. (Not "the leader's lap": on lap 1 every car shares the same start time, so
+ * "the leader" is a tie that can land on a car that crashed out.)
  */
 export function findCleanLap(
-  driverLaps: RawLap[],
-  pitLaps: Set<number>,
+  laps: RawLap[],
+  pits: RawPit[],
   startLap: number,
   endLap: number,
 ): RawLap | undefined {
-  return driverLaps
-    .filter((l) => l.lap_number >= startLap && l.lap_number <= endLap)
-    .sort((a, b) => a.lap_number - b.lap_number)
-    .find(
-      (l) =>
-        isNum(l.lap_duration) &&
-        isNum(toMs(l.date_start)) &&
-        !l.is_pit_out_lap &&
-        !pitLaps.has(l.lap_number),
-    );
+  const pitLaps = new Set(pits.map((p) => `${p.driver_number}:${p.lap_number}`));
+  let best: RawLap | undefined;
+  for (const l of laps) {
+    const clean =
+      l.lap_number >= startLap &&
+      l.lap_number <= endLap &&
+      isNum(l.lap_duration) &&
+      isNum(toMs(l.date_start)) &&
+      !l.is_pit_out_lap &&
+      !pitLaps.has(`${l.driver_number}:${l.lap_number}`);
+    if (clean && (!best || l.lap_duration! < best.lap_duration!)) best = l;
+  }
+  return best;
 }

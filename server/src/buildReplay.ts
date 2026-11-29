@@ -120,7 +120,7 @@ export async function buildReplay(sessionKey: number, windowLaps: number): Promi
   };
 }
 
-/** Use the race leader's first clean lap in the window: the leader has clear track ahead. */
+/** Draw the circuit from the fastest clean lap in the window (see findCleanLap). */
 function buildTrackOutline(
   laps: RawLap[],
   locations: Record<number, LocationSeries>,
@@ -129,17 +129,11 @@ function buildTrackOutline(
   endLap: number,
   t0: number,
 ): ReplayPayload['track'] {
-  const leaderStart = leaderLapStart(laps, startLap);
-  const leader = laps.find((l) => l.lap_number === startLap && toMs(l.date_start) === leaderStart);
-  if (!leader) throw new HttpError(500, 'Could not find the race leader to draw the track');
-
-  const own = laps.filter((l) => l.driver_number === leader.driver_number);
-  const pitLaps = new Set(
-    rawPits.filter((p) => p.driver_number === leader.driver_number).map((p) => p.lap_number ?? -1),
-  );
-  const lap = findCleanLap(own, pitLaps, startLap, endLap);
-  const series = locations[leader.driver_number];
-  if (!lap || !series) throw new HttpError(500, 'No clean lap found to draw the track');
+  // Only laps from cars we actually have position data for can be drawn.
+  const drawable = laps.filter((l) => (locations[l.driver_number]?.t.length ?? 0) > 0);
+  const lap = findCleanLap(drawable, rawPits, startLap, endLap);
+  const series = lap && locations[lap.driver_number];
+  if (!lap || !series) throw new HttpError(404, 'No clean lap found to draw the track');
 
   const from = toMs(lap.date_start) - t0;
   const to = from + (lap.lap_duration ?? 0) * 1000;
@@ -151,5 +145,7 @@ function buildTrackOutline(
       track.z.push(series.z[i]!);
     }
   });
+  // A real lap has hundreds of samples; a handful means a data gap, which would draw a polygon.
+  if (track.x.length < 50) throw new HttpError(404, 'Not enough position data to draw the track');
   return track;
 }
